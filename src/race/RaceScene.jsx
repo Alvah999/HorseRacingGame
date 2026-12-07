@@ -3,6 +3,10 @@ import {useFrame,useThree} from '@react-three/fiber';
 import {useGLTF} from '@react-three/drei';
 import * as THREE from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import {Tack} from '../visual/Tack.jsx';
+import {Dust} from '../visual/Dust.jsx';
+import {makeMotionRefiner} from '../visual/locomotion.js';
+import {cameraFov} from '../visual/hoof.mjs';
 import {MountedRider} from '../characters/Rider.jsx';
 import {useRiderGLTF} from '../characters/riderLoader.jsx';
 import {gait,cadence,phaseTime} from '../motion.mjs';
@@ -40,9 +44,9 @@ function RaceCourse(){
  <instancedMesh ref={posts} args={[null,null,markers.length*2]}><cylinderGeometry args={[.055,.08,.75,6]}/><meshStandardMaterial color="#c6b18b"/></instancedMesh></>
 }
 function RaceHorse({id,race,gltf,riderVisible,qualityRef}){
- const group=useRef(),model=useMemo(()=>clone(gltf.scene),[gltf]),state=useRef({clip:'Idle',phase:0});
+ const hands=useRef([]),speedRef=useRef(0);const group=useRef(),model=useMemo(()=>clone(gltf.scene),[gltf]),state=useRef({clip:'Idle',phase:0});
  const mats=useMemo(()=>{const made=[];model.traverse(o=>{if(!o.isMesh)return;o.castShadow=id===0;o.receiveShadow=false;if(id===0)return;const paint=m=>{if(m.name!=='Coat')return m;const copy=m.clone();copy.color.multiply(new THREE.Color(RACERS[id].color));made.push(copy);return copy};o.material=Array.isArray(o.material)?o.material.map(paint):paint(o.material)});return made},[model,id]);
- const mixer=useMemo(()=>new THREE.AnimationMixer(model),[model]);const clips=useMemo(()=>Object.fromEntries(gltf.animations.map(c=>[c.name,mixer.clipAction(c)])),[mixer,gltf]);
+ const refiner=useMemo(()=>makeMotionRefiner(model),[model]);const mixer=useMemo(()=>new THREE.AnimationMixer(model),[model]);const clips=useMemo(()=>Object.fromEntries(gltf.animations.map(c=>[c.name,mixer.clipAction(c)])),[mixer,gltf]);
  const lods=useMemo(()=>bindLODs(model),[model]),lodLevel=useRef(-1),active=useRef(null),anchor=useMemo(()=>model.getObjectByName('Spine'),[model]);
  useEffect(()=>()=>{mixer.stopAllAction();mixer.uncacheRoot(model);mats.forEach(m=>m.dispose())},[mixer,model,mats]);
  useFrame(({camera},delta)=>{if(!group.current)return;const r=race.current.runners[id],p=runnerPose(r),dt=Math.min(delta,.1);
@@ -51,15 +55,15 @@ function RaceHorse({id,race,gltf,riderVisible,qualityRef}){
   const name=gait(p.speed,state.current.clip),next=clips[name]||clips.Idle;
   if(next&&next!==active.current){const prev=active.current;for(const a of Object.values(clips))if(a!==prev&&a!==next)a.stop();next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();if(prev){next.time=phaseTime(prev.time,prev.getClip().duration,next.getClip().duration);prev.crossFadeTo(next,.3,false)}active.current=next}
   if(active.current){active.current.setEffectiveTimeScale(cadence(name,p.speed));mixer.update(dt);state.current={clip:name,phase:(active.current.time/active.current.getClip().duration)%1}}
-  group.current.updateMatrixWorld(true)
+  group.current.updateMatrixWorld(true);speedRef.current=p.speed;if(id===0||qualityRef.current<2)refiner.update(dt,p.speed,state.current.phase,0,r.stamina);
  },-2);
- return <group ref={group} dispose={null}><primitive object={model}/>{anchor&&riderVisible&&<MountedRider anchor={anchor} motion={state} shadow={id===0} qualityRef={qualityRef} lodEnabled/>}</group>
+ return <><group ref={group} dispose={null}><primitive object={model}/>{anchor&&riderVisible&&<MountedRider anchor={anchor} motion={state} shadow={id===0} qualityRef={qualityRef} lodEnabled hands={hands}/>}<Tack model={model} hands={hands}/></group>{id===0&&<Dust model={model} speedRef={speedRef} qualityRef={qualityRef}/>}</>
 }
 function RaceCamera({race}){
  const {camera}=useThree(),look=useRef(null),desired=useMemo(()=>new THREE.Vector3(),[]),target=useMemo(()=>new THREE.Vector3(),[]);
- useFrame((_,delta)=>{const p=runnerPose(race.current.runners[0]);const back=7.8+p.speed*.13;
-  desired.set(p.x-p.dx*back,p.y+3.7+p.speed*.03,p.z-p.dz*back);desired.y=Math.max(desired.y,height(desired.x,desired.z)+1.5);
-  target.set(p.x+p.dx*2.6,p.y+1.55,p.z+p.dz*2.6);
+ useFrame((_,delta)=>{const r=race.current.runners[0],p=runnerPose(r);const back=7.8+p.speed*.13;const finish=r.finishTime!==null;const bob=Math.sin(r.rhythmPhase*6.283)*Math.min(.045,p.speed*.003);
+  desired.set(p.x-p.dx*back,p.y+3.7+p.speed*.03+bob,p.z-p.dz*back);desired.y=Math.max(desired.y,height(desired.x,desired.z)+1.5);
+  if(finish){desired.x+=p.dz*3;desired.z-=p.dx*3;}target.set(p.x+p.dx*2.6,p.y+1.55,p.z+p.dz*2.6);if(camera.isPerspectiveCamera){camera.fov=THREE.MathUtils.lerp(camera.fov,finish?43:cameraFov(p.speed),1-Math.exp(-3*Math.min(delta,.15)));camera.updateProjectionMatrix()}
   if(!look.current){look.current=target.clone();camera.position.copy(desired)}
   camera.position.lerp(desired,1-Math.exp(-5*Math.min(delta,.15)));look.current.lerp(target,1-Math.exp(-6*Math.min(delta,.15)));camera.lookAt(look.current)
  },-.5);return null;

@@ -1,6 +1,7 @@
 import React,{useMemo,useRef,useEffect} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
+import {DetailClouds} from '../visual/Environment.jsx';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {height,LAKE,lakeRadius,trailDistance,dry,forestDensity,random,smooth} from './terrain.mjs';
 import {patrolClearance} from '../characters/patrol.mjs';
@@ -41,4 +42,4 @@ function Rocks(){
 function Flowers(){
  const ref=useRef();const data=useMemo(()=>{const r=random(444),a=[];for(let i=0;i<1200&&a.length<260;i++){const x=(r()-.5)*31,z=(r()-.5)*38;if(!dry(x,z)||trailDistance(x,z)<2.2||Math.hypot(x,z)<2.3)continue;a.push({x,z,s:.65+r()*.7,c:r()})}return a},[]);useEffect(()=>{const o=new THREE.Object3D();data.forEach((p,i)=>{o.position.set(p.x,height(p.x,p.z)+.12,p.z);o.scale.setScalar(p.s);o.updateMatrix();ref.current.setMatrixAt(i,o.matrix);ref.current.setColorAt(i,new THREE.Color(p.c>.68?'#d8b76a':p.c>.34?'#d6b4d9':'#f1e4c2'))});ref.current.instanceMatrix.needsUpdate=true;if(ref.current.instanceColor)ref.current.instanceColor.needsUpdate=true;ref.current.computeBoundingSphere()},[data]);return <instancedMesh ref={ref} args={[null,null,data.length]}><icosahedronGeometry args={[.045,0]}/><meshStandardMaterial roughness={.9}/></instancedMesh>;
 }
-export function World({quality,wind}){return <><fog attach="fog" args={[C.fog,35,310]}/><Sky/><Mountains/><Terrain/><Water/><Trees/><Grass quality={quality} wind={wind}/><Rocks/><Flowers/></>}
+export function World({quality,wind}){return <><fog attach="fog" args={[C.fog,35,310]}/><Sky/><DetailClouds/><Mountains/><Terrain/><Water/><Trees/><Grass quality={quality} wind={wind}/><Rocks/><Flowers/></>}

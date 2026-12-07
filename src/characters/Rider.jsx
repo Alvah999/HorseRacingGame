@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {useRiderGLTF} from './riderLoader.jsx';
 import * as THREE from 'three';
+import {createPortal} from '@react-three/fiber';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {bindLODs,setLOD} from '../race/lod.js';
 const SADDLE=new THREE.Vector3(0,.28,-.045);
@@ -37,10 +38,10 @@ function prepare(gltf){
  const chestRest=bones.chest.quaternion.clone(),spineRest=bones.spine.quaternion.clone();
  return {model,bones,hip,chestRest,spineRest};
 }
-export function MountedRider({anchor,motion,shadow=false,onReady,qualityRef,lodEnabled=false}){
+export function MountedRider({anchor,motion,shadow=false,onReady,qualityRef,lodEnabled=false,hands}){
  const gltf=useRiderGLTF(),data=useMemo(()=>prepare(gltf),[gltf]);
  const lods=useMemo(()=>lodEnabled?bindLODs(data.model):[],[data,lodEnabled]),lodLevel=useRef(-1);const mount=useRef(),pos=useMemo(()=>new THREE.Vector3(),[]),q=useMemo(()=>new THREE.Quaternion(),[]),pq=useMemo(()=>new THREE.Quaternion(),[]),lean=useMemo(()=>new THREE.Quaternion(),[]),axis=useMemo(()=>new THREE.Vector3(1,0,0),[]);
- useEffect(()=>{data.model.traverse(o=>{if(o.isMesh)o.castShadow=shadow});onReady?.(true);return()=>onReady?.(false)},[data,shadow,onReady]);
+ useEffect(()=>{data.model.traverse(o=>{if(o.isMesh)o.castShadow=shadow});if(hands)hands.current=[data.bones.hand_L,data.bones.hand_R];onReady?.(true);return()=>{if(hands)hands.current=[];onReady?.(false)}},[data,shadow,onReady]);
  useFrame(({camera})=>{const group=mount.current;if(!group||!anchor||!group.parent)return;
   if(group.parent.visible===false)return;
   if(lodEnabled){const dist=group.getWorldPosition(pos).distanceTo(camera.position);const level=Math.max(qualityRef.current,dist>45?2:dist>18?1:0);if(level!==lodLevel.current){setLOD(lods,level);lodLevel.current=level}}
@@ -52,5 +53,5 @@ export function MountedRider({anchor,motion,shadow=false,onReady,qualityRef,lodE
   lean.setFromAxisAngle(axis,base+pulse);data.bones.spine.quaternion.copy(data.spineRest).multiply(lean);
   lean.setFromAxisAngle(axis,-base*.32);data.bones.chest.quaternion.copy(data.chestRest).multiply(lean);
  },-1);
- return <group ref={mount} dispose={null}><group scale={RIDER_SCALE}><group position={[-data.hip.x,-data.hip.y,-data.hip.z]}><primitive object={data.model}/></group></group></group>
+ return <group ref={mount} dispose={null}><group scale={RIDER_SCALE}><group position={[-data.hip.x,-data.hip.y,-data.hip.z]}><primitive object={data.model}/>{createPortal(<group position={[0,.025,0]}><mesh scale={[.16,.045,.115]}><sphereGeometry args={[1,16,8]}/><meshStandardMaterial color="#a67a38" roughness={.95}/></mesh></group>,data.bones.hips)}{data.bones.head&&createPortal(<group position={[0,.16,0]}><mesh><cylinderGeometry args={[.085,.13,.045,16]}/><meshStandardMaterial color="#352c27"/></mesh><mesh position={[0,.055,0]}><coneGeometry args={[.09,.12,16]}/><meshStandardMaterial color="#743c31"/></mesh></group>,data.bones.head)}</group></group></group>
 }
