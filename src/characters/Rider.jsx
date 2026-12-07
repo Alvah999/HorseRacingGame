@@ -1,9 +1,8 @@
 import React,{useEffect,useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
-import {useGLTF} from '@react-three/drei';
+import {useRiderGLTF} from './riderLoader.jsx';
 import * as THREE from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-export const RIDER_URL=import.meta.env.BASE_URL+'assets/rider.glb';
 const SADDLE=new THREE.Vector3(0,.28,-.045);
 const RIDER_SCALE=.86;
 const required=['hips','spine','chest','thigh_L','thigh_R','calf_L','calf_R','foot_L','foot_R','upperarm_L','upperarm_R','forearm_L','forearm_R','hand_L','hand_R'];
@@ -38,7 +37,7 @@ function prepare(gltf){
  return {model,bones,hip,chestRest,spineRest};
 }
 export function MountedRider({anchor,motion,shadow=false,onReady}){
- const gltf=useGLTF(RIDER_URL),data=useMemo(()=>prepare(gltf),[gltf]);
+ const gltf=useRiderGLTF(),data=useMemo(()=>prepare(gltf),[gltf]);
  const mount=useRef(),pos=useMemo(()=>new THREE.Vector3(),[]),q=useMemo(()=>new THREE.Quaternion(),[]),pq=useMemo(()=>new THREE.Quaternion(),[]),lean=useMemo(()=>new THREE.Quaternion(),[]),axis=useMemo(()=>new THREE.Vector3(1,0,0),[]);
  useEffect(()=>{data.model.traverse(o=>{if(o.isMesh)o.castShadow=shadow});onReady?.(true);return()=>onReady?.(false)},[data,shadow,onReady]);
  useFrame(()=>{const group=mount.current;if(!group||!anchor||!group.parent)return;

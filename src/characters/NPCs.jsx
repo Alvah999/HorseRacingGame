@@ -7,6 +7,7 @@ import {height} from '../world/terrain.mjs';
 import {gait,cadence,phaseTime,approach} from '../motion.mjs';
 import {makePatrol,samplePatrol,patrolSpeed,NPC_COUNT} from './patrol.mjs';
 import {MountedRider} from './Rider.jsx';
+import {useRiderGLTF} from './riderLoader.jsx';
 const MODEL=import.meta.env.BASE_URL+'assets/bay-horse.glb';
 const coats=['#ffffff','#6f5a4c','#b99f83','#cc9564','#a3a3a3','#855336','#d8b487'];
 function NPC({index,paused}){
@@ -28,7 +29,7 @@ function NPC({index,paused}){
 }
 export function NPCs({paused,onReady}){
  // Load the shared assets before declaring the group ready.
- useGLTF(MODEL);useGLTF(import.meta.env.BASE_URL+'assets/rider.glb');
+ useGLTF(MODEL);useRiderGLTF();
  useEffect(()=>{onReady?.(NPC_COUNT);return()=>onReady?.(0)},[onReady]);
  return <>{Array.from({length:NPC_COUNT},(_,i)=><NPC key={i} index={i} paused={paused}/>)}</>
 }
