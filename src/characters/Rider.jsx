@@ -3,6 +3,7 @@ import {useFrame} from '@react-three/fiber';
 import {useRiderGLTF} from './riderLoader.jsx';
 import * as THREE from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import {bindLODs,setLOD} from '../race/lod.js';
 const SADDLE=new THREE.Vector3(0,.28,-.045);
 const RIDER_SCALE=.86;
 const required=['hips','spine','chest','thigh_L','thigh_R','calf_L','calf_R','foot_L','foot_R','upperarm_L','upperarm_R','forearm_L','forearm_R','hand_L','hand_R'];
@@ -36,11 +37,13 @@ function prepare(gltf){
  const chestRest=bones.chest.quaternion.clone(),spineRest=bones.spine.quaternion.clone();
  return {model,bones,hip,chestRest,spineRest};
 }
-export function MountedRider({anchor,motion,shadow=false,onReady}){
+export function MountedRider({anchor,motion,shadow=false,onReady,qualityRef,lodEnabled=false}){
  const gltf=useRiderGLTF(),data=useMemo(()=>prepare(gltf),[gltf]);
- const mount=useRef(),pos=useMemo(()=>new THREE.Vector3(),[]),q=useMemo(()=>new THREE.Quaternion(),[]),pq=useMemo(()=>new THREE.Quaternion(),[]),lean=useMemo(()=>new THREE.Quaternion(),[]),axis=useMemo(()=>new THREE.Vector3(1,0,0),[]);
+ const lods=useMemo(()=>lodEnabled?bindLODs(data.model):[],[data,lodEnabled]),lodLevel=useRef(-1);const mount=useRef(),pos=useMemo(()=>new THREE.Vector3(),[]),q=useMemo(()=>new THREE.Quaternion(),[]),pq=useMemo(()=>new THREE.Quaternion(),[]),lean=useMemo(()=>new THREE.Quaternion(),[]),axis=useMemo(()=>new THREE.Vector3(1,0,0),[]);
  useEffect(()=>{data.model.traverse(o=>{if(o.isMesh)o.castShadow=shadow});onReady?.(true);return()=>onReady?.(false)},[data,shadow,onReady]);
- useFrame(()=>{const group=mount.current;if(!group||!anchor||!group.parent)return;
+ useFrame(({camera})=>{const group=mount.current;if(!group||!anchor||!group.parent)return;
+  if(group.parent.visible===false)return;
+  if(lodEnabled){const dist=group.getWorldPosition(pos).distanceTo(camera.position);const level=Math.max(qualityRef.current,dist>45?2:dist>18?1:0);if(level!==lodLevel.current){setLOD(lods,level);lodLevel.current=level}}
   anchor.updateWorldMatrix(true,false);pos.copy(SADDLE);anchor.localToWorld(pos);group.parent.worldToLocal(pos);group.position.copy(pos);
   anchor.getWorldQuaternion(q);group.parent.getWorldQuaternion(pq);group.quaternion.copy(pq.invert().multiply(q));
   const state=motion.current||{},phase=state.phase||0,fast=state.clip==='Gallop',trot=state.clip==='Trot';

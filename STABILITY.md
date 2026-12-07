@@ -1,0 +1,2 @@
+# v0.7 Priority 0
+Worker-clock race simulation at 60Hz, visibility/blur pause and explicit resume, lane reservations and longitudinal separation, finish coast and clear, replay from sampled simulation states, live frame metrics, shared index-only mesh LOD with original skin attributes, adaptive DPR, loading/recovery UI. LOD reduction is topology/error limited and visually unvalidated until reviewed; no claim of rigid-body collision or exact hoof contact. Worker recording is in memory for the current race. Mobile and physical GPU benchmarks still required.

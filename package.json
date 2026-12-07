@@ -1,6 +1,6 @@
 {
   "name": "taliin-tuurai-horse-studio",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -17,7 +17,8 @@
     "react-dom": "19.1.1",
     "three": "0.180.0",
     "@react-three/fiber": "9.3.0",
-    "@react-three/drei": "10.7.6"
+    "@react-three/drei": "10.7.6",
+    "meshoptimizer": "0.25.0"
   },
   "devDependencies": {
     "vite": "7.1.7",
