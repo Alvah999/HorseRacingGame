@@ -1,0 +1,7 @@
+# ТАЛЫН ТУУРАЙ — Horse Studio v0.2
+
+First browser milestone, not a complete racing game. React/Three.js/R3F. GitHub Pages builds a checksum-pinned, self-contained Bay Horse GLB with six source animations; see assets/horse/CREDITS.md. The source is a development candidate, not verified Mongolian anatomy. Runtime includes orbit inspection, gait crossfades, provisional automatic gait, playback, material-color preview, skeleton, wireframe, hoof markers, slope orientation and FPS. No real terrain IK, foot locking, rider, race, or newly authored gaits claimed. Colors are previews, not final coat assets. The previous downloadable v0.1 included experimental IK; this simplified live build leaves uncalibrated IK disabled to prevent misleading results.
+
+CI tests gait logic and a Chromium WebGL model/animation smoke test before GitHub Pages deployment. No Blender or paid AI service required. Local use: retrieve the model from the source URL in assets/horse/CREDITS.md to public/assets/bay-horse.glb, verify SHA-256 as specified in .github/workflows/pages.yml, then npm install and npm run dev. Browser rendering requires WebGL2. Deployment target https://alvah999.github.io/HorseRacingGame/.
+
+Production gates: review rendered anatomy and animation, calibrate phase/contact/stride, author missing animations, optimize LODs, verify rider and gameplay. No visual acceptance implied by automated checks.

@@ -1,0 +1,31 @@
+name: Horse Studio - cloud GLB validation
+on:
+  push:
+    branches: ['horse-studio/blender-pipeline']
+    paths: ['tools/**', 'assets/horse/**', '.github/workflows/horse-asset.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and attribute existing animated GLB
+        run: |
+          mkdir -p output
+          cp assets/horse/CREDITS.md output/
+          curl --fail --location --retry 2 --max-time 120 --max-filesize 25000000 -o output/bay-horse.glb 'https://vinish-models.pages.dev/horses/bay-horse.glb' || curl --fail --location --retry 2 --max-time 120 --max-filesize 25000000 -o output/bay-horse.glb 'https://v3b.fal.media/files/b/0ab56927/quR8y_LBbMXiZygyzuS-f_bay-horse.glb'
+      - name: Inspect GLB skeleton and animation clips
+        run: |
+          python3 tools/inspect_glb.py output/bay-horse.glb --output output/source-structural.json
+          cat output/source-structural.json
+      - name: Upload candidate for browser testing
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: horse-asset-review
+          path: output/
+          if-no-files-found: error
+          retention-days: 7

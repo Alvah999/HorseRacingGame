@@ -1,0 +1,53 @@
+name: Build and deploy Horse Studio
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: horse-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch validated source asset
+        run: |
+          mkdir -p public/assets
+          curl --fail --location --retry 2 --max-time 120 -o public/assets/bay-horse.glb 'https://vinish-models.pages.dev/horses/bay-horse.glb' || curl --fail --location --retry 2 --max-time 120 -o public/assets/bay-horse.glb 'https://v3b.fal.media/files/b/0ab56927/quR8y_LBbMXiZygyzuS-f_bay-horse.glb'
+          echo '85615b21bd84c26502be1f3350a0e5026d114851a7b16065bb37be489651b54f  public/assets/bay-horse.glb' | sha256sum -c -
+          python3 tools/inspect_glb.py public/assets/bay-horse.glb --output public/assets/inspection.json
+          cp assets/horse/CREDITS.md public/assets/CREDITS.md
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-browser-review
+          path: test-results/
+          if-no-files-found: ignore
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish static site
+        id: deployment
+        uses: actions/deploy-pages@v4
