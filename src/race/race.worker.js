@@ -8,6 +8,7 @@ function pause(){paused=true;keys={};clock.acc=0;clock.last=performance.now();em
 function resume(){paused=false;keys={};clock.acc=0;clock.last=performance.now();emit()}
 onmessage=({data:m})=>{
  if(m.type==='input'){if(!paused&&!replay)keys=m.keys||{};return}
+ if(m.type==='configure'&&race.phase==='ready'){race=createRace({difficulty:m.difficulty,seed:m.seed});emit();return}
  if(m.type==='start'&&race.phase==='ready'){race=startRace(race);paused=false;keys={};record=[];sampleTime=0;recordFrame();clock.last=performance.now();clock.acc=0}
  if(m.type==='pause'&&(race.phase==='running'||race.phase==='countdown'||replay)){pause();return}
  if(m.type==='resume'&&paused){resume();return}

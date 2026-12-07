@@ -9,6 +9,7 @@ import {gait,cadence,phaseTime} from '../motion.mjs';
 import {height} from '../world/terrain.mjs';
 import {COURSE,COURSE_LENGTH,GATES,sampleCourse} from './course.mjs';
 import {runnerPose,RACERS} from './engine.mjs';
+import {surfaceAt} from './gameplay.mjs';
 import {prepareLODs,bindLODs,setLOD} from './lod.js';
 import {KeyboardBridge} from './runtime.jsx';
 import {RacePerformance} from './Performance.jsx';
@@ -30,7 +31,7 @@ function RaceCourse(){
  const markers=useMemo(()=>Array.from({length:Math.ceil(COURSE_LENGTH/5)},(_,i)=>i*5),[]);
  const posts=useRef();
  useEffect(()=>{const o=new THREE.Object3D();let i=0;for(const d of markers)for(const l of [-COURSE.halfWidth-.05,COURSE.halfWidth+.05]){const p=sampleCourse(d,l);o.position.set(p.x,height(p.x,p.z)+.37,p.z);o.updateMatrix();posts.current.setMatrixAt(i++,o.matrix)}posts.current.instanceMatrix.needsUpdate=true;posts.current.computeBoundingSphere()},[markers]);
- return <><Ribbon from={0} to={COURSE_LENGTH} a={-COURSE.halfWidth} b={COURSE.halfWidth} color="#9d8865"/>
+ return <><Ribbon from={0} to={COURSE_LENGTH} a={-COURSE.halfWidth} b={COURSE.halfWidth} color="#9d8865"/><Ribbon from={COURSE_LENGTH*.37} to={COURSE_LENGTH*.52} a={-COURSE.halfWidth} b={COURSE.halfWidth} offset={.145} color="#77804e"/><Ribbon from={COURSE_LENGTH*.72} to={COURSE_LENGTH*.83} a={-COURSE.halfWidth} b={COURSE.halfWidth} offset={.145} color="#716b59"/>
  <Ribbon from={0} to={COURSE_LENGTH} a={-COURSE.halfWidth} b={-COURSE.halfWidth+.15} offset={.15} color="#eadab0"/>
  <Ribbon from={0} to={COURSE_LENGTH} a={COURSE.halfWidth-.15} b={COURSE.halfWidth} offset={.15} color="#eadab0"/>
  {GATES.slice(0,-1).map(d=><React.Fragment key={d}><Ribbon from={d-.18} to={d+.18} a={-COURSE.halfWidth} b={COURSE.halfWidth} offset={.18} color="#e9c687"/><Gate distance={d}/></React.Fragment>)}

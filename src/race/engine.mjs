@@ -1,5 +1,6 @@
 import {COURSE_LENGTH,GATES,LANE_OFFSETS,sampleCourse} from './course.mjs';
 import {height} from '../world/terrain.mjs';
+import {terrainEffect,draftingFactor,rhythmStep,choosePace,DIFFICULTIES,validDifficulty} from './gameplay.mjs';
 export const RACE_LIMIT=180, COUNTDOWN=3, MIN_GAP=3.15, MIN_LATERAL=1.25;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const toward=(a,b,amount)=>a<b?Math.min(a+amount,b):Math.max(a-amount,b);
@@ -15,8 +16,8 @@ const profiles=[
 ];
 export const RACERS=profiles;
 const startLanes=[3,0,1,2,4,5,6,7];
-export function createRace(){
- return {phase:'ready',countdown:COUNTDOWN,elapsed:0,runners:profiles.map((_,id)=>({id,distance:0,lateral:LANE_OFFSETS[startLanes[id]],lane:startLanes[id],speed:0,stamina:100,exhausted:false,sprinting:false,checkpoint:0,finishTime:null,dnf:false,runout:0,coastSpeed:0,clearTime:0,cleared:false}))};
+export function createRace(options={}){
+ return {difficulty:validDifficulty(options.difficulty),seed:options.seed??7,phase:'ready',countdown:COUNTDOWN,elapsed:0,runners:profiles.map((_,id)=>({id,distance:0,lateral:LANE_OFFSETS[startLanes[id]],lane:startLanes[id],speed:0,stamina:100,exhausted:false,sprinting:false,checkpoint:0,finishTime:null,dnf:false,runout:0,coastSpeed:0,clearTime:0,cleared:false,rhythmPhase:0,rhythmHeld:false,rhythmBoost:0,rhythmCombo:0,rhythmHits:0,rhythmAttempts:0,draft:0,surface:'dirt',grade:0}))};
 }
 export function startRace(race){if(race.phase!=='ready')return race;return {...race,phase:'countdown'}}
 export function rankRunners(runners){
@@ -34,14 +35,15 @@ export function stepRunner(r,input,dt,elapsed,limit=Infinity,maxDistance=Infinit
  if(exhausted&&stamina>=16)exhausted=false;
  if(stamina<=.01)exhausted=true;
  const sprint=!!input.sprint&&!!input.forward&&!input.back&&!exhausted&&stamina>0;
- const cap=exhausted?5.2:sprint?14.2:10.2;
- const requested=input.forward&&!input.back?Math.min(cap,input.pace??cap):0;
- const target=Math.min(requested,limit),accel=input.back?6:target>r.speed?3.1:2.6;
+ const terrain=terrainEffect(r.distance,r.lateral),draft=input.draft??0,rhythm=rhythmStep(r,!!input.rhythm,t,!!input.assist),bonus=rhythm.rhythmBoost>0&&!exhausted;
+ const cap=(exhausted?5.2:sprint?14.2:10.2)*terrain.speed*(bonus?1.035:1);
+ const requested=input.forward&&!input.back?Math.min(cap,(input.pace??(sprint?14.2:10.2))*terrain.speed*(bonus?1.035:1)):0;
+ const target=Math.min(requested,limit),accel=input.back?6:target>r.speed?3.1*terrain.grip*(bonus?1.16:1):2.6;
  const speed=toward(r.speed,target,accel*t);
- if(sprint&&speed>6.2)stamina-=6.0*t;
- else if(speed>8.1)stamina-=.9*t;
+ if(sprint&&speed>6.2)stamina-=6.0*t*terrain.effort*(1-.28*draft)*(bonus?.85:1);
+ else if(speed>8.1)stamina-=.9*t*terrain.effort*(1-.35*draft)*(bonus?.85:1);
  else if(speed<6.5)stamina+=(speed<1?4.0:2.4)*t;
- else stamina-=.18*t;
+ else stamina-=.18*t*terrain.effort*(1-.35*draft);
  stamina=clamp(stamina,0,100);if(stamina<=.01)exhausted=true;
  const lateral=toward(r.lateral,LANE_OFFSETS[input.lane??r.lane],3.1*t);
  const nextDistance=Math.max(r.distance,Math.min(COURSE_LENGTH,maxDistance,r.distance+(r.speed+speed)*.5*t));
@@ -49,7 +51,7 @@ export function stepRunner(r,input,dt,elapsed,limit=Infinity,maxDistance=Infinit
  let checkpoint=r.checkpoint;while(checkpoint<GATES.length&&nextDistance>=GATES[checkpoint]-1e-8)checkpoint++;
  const finished=checkpoint===GATES.length&&nextDistance>=COURSE_LENGTH;
  const fraction=finished?clamp((COURSE_LENGTH-r.distance)/Math.max((r.speed+speed)*.5*t,1e-9),0,1):1;
- return {...r,lane:input.lane??r.lane,lateral,speed:finished?0:appliedSpeed,coastSpeed:finished?speed:0,stamina,exhausted,sprinting:sprint&&!finished,checkpoint,distance:nextDistance,finishTime:finished?elapsed-t+t*fraction:null};
+ return {...r,...rhythm,draft,surface:terrain.surface,grade:terrain.grade,lane:input.lane??r.lane,lateral,speed:finished?0:appliedSpeed,coastSpeed:finished?speed:0,stamina,exhausted,sprinting:sprint&&!finished,checkpoint,distance:nextDistance,finishTime:finished?elapsed-t+t*fraction:null};
 }
 function occupied(r,lane,runners,margin=3.6){
  const lateral=LANE_OFFSETS[lane];return runners.some(o=>o.id!==r.id&&o.finishTime===null&&!o.dnf&&Math.abs(o.distance-r.distance)<margin&&Math.min(Math.abs(o.lateral-lateral),Math.abs(LANE_OFFSETS[o.lane]-lateral))<1.25);
@@ -59,15 +61,15 @@ function blockingSpeed(r,runners,lane){
   if(gap>0&&gap<6&&Math.min(Math.abs(o.lateral-r.lateral),Math.abs(o.lateral-LANE_OFFSETS[lane]))<1.2)cap=Math.min(cap,Math.max(0,o.speed+(gap-2.8)*1.2));
  }return cap;
 }
-function aiInput(r,runners,elapsed){
+function aiInput(r,runners,elapsed,race){
  const p=profiles[r.id],remaining=COURSE_LENGTH-r.distance;
  let lane=r.lane;const cap=blockingSpeed(r,runners,lane);
- if(cap<r.speed-.4&&Math.abs(r.lateral-LANE_OFFSETS[lane])<.14){
+ if(cap<r.speed-DIFFICULTIES[race.difficulty].passing&&Math.abs(r.lateral-LANE_OFFSETS[lane])<.14){
   for(const candidate of [lane+1,lane-1])if(candidate>=0&&candidate<8&&!occupied(r,candidate,runners,5)){lane=candidate;break}
  }
- const conserve=r.stamina<p.reserve&&remaining>p.burst;
- const sprint=remaining<p.burst&&r.stamina>8&&!r.exhausted;
- return {forward:true,back:false,lane,sprint,pace:sprint?14.2:conserve?6.2:p.pace+.25*Math.sin(elapsed*.65+r.id)};
+ const draft=draftingFactor(r,runners),leaderGap=Math.max(...runners.map(o=>o.distance))-r.distance;
+ const plan=choosePace(p,r,race.difficulty,remaining,race.seed,elapsed,leaderGap,draft);
+ return {forward:true,back:false,lane,...plan,draft,assist:false};
 }
 // Swept lane reservations: reserve both source and destination until a lane change completes.
 function envelope(r,lane=r.lane){const l=LANE_OFFSETS[lane];return [Math.min(r.lateral,l),Math.max(r.lateral,l)]}
@@ -90,8 +92,8 @@ export function stepRace(race,keys,dt){
  for(const r of order){
   if(r.finishTime!==null||r.dnf){updated[r.id]=stepCoast(r,t);continue}
   let input;
-  if(r.id===0){let lane=r.lane;if(Math.abs(r.lateral-LANE_OFFSETS[lane])<.13){const dir=(keys.left?1:0)-(keys.right?1:0),next=clamp(lane+dir,0,7);if(next!==lane&&!occupied(r,next,runners))lane=next}input={forward:!!keys.forward,back:!!keys.back,sprint:!!keys.sprint,lane}}
-  else input=aiInput(r,runners,elapsed);
+  if(r.id===0){let lane=r.lane;if(Math.abs(r.lateral-LANE_OFFSETS[lane])<.13){const dir=(keys.left?1:0)-(keys.right?1:0),next=clamp(lane+dir,0,7);if(next!==lane&&!occupied(r,next,runners))lane=next}input={forward:!!keys.forward,back:!!keys.back,sprint:!!keys.sprint,rhythm:!!keys.rhythm,draft:draftingFactor(r,runners),lane}}
+  else input=aiInput(r,runners,elapsed,race);
   input.lane=reserve(r,input.lane,reservations);reservations[r.id]={...r,lane:input.lane};
   const range=envelope(r,input.lane);let bound=Infinity;
   for(const other of runners){if(other.id===r.id||other.finishTime!==null||other.dnf)continue;const ahead=updated[other.id]||other;
@@ -106,5 +108,5 @@ export function stepRace(race,keys,dt){
 }
 export function snapshot(race){
  const ranked=rankRunners(race.runners),p=race.runners[0];
- return {phase:race.phase,countdown:Math.ceil(race.countdown),elapsed:race.elapsed,total:COURSE_LENGTH,progress:p.distance,stamina:p.stamina,speed:p.finishTime!==null?p.coastSpeed:p.speed,exhausted:p.exhausted,sprinting:p.sprinting,checkpoint:p.checkpoint,playerFinish:p.finishTime,place:ranked.findIndex(r=>r.id===0)+1,standings:ranked.map(r=>({...r,name:profiles[r.id].mn,en:profiles[r.id].en}))};
+ return {difficulty:race.difficulty,seed:race.seed,rhythmPhase:p.rhythmPhase,rhythmCombo:p.rhythmCombo,rhythmHits:p.rhythmHits,rhythmFeedback:p.rhythmFeedback,draft:p.draft,surface:p.surface,grade:p.grade,phase:race.phase,countdown:Math.ceil(race.countdown),elapsed:race.elapsed,total:COURSE_LENGTH,progress:p.distance,stamina:p.stamina,speed:p.finishTime!==null?p.coastSpeed:p.speed,exhausted:p.exhausted,sprinting:p.sprinting,checkpoint:p.checkpoint,playerFinish:p.finishTime,place:ranked.findIndex(r=>r.id===0)+1,standings:ranked.map(r=>({...r,name:profiles[r.id].mn,en:profiles[r.id].en}))};
 }
