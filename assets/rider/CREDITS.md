@@ -1,0 +1,2 @@
+# Rider development asset
+Casual Walker, https://tevy.dev, CC0 1.0 (as identified by the embedded GLB copyright field and CI inspection). Source: https://tevy.dev/models/casual-walker/v1/lod0.glb . SHA-256: 60f7fec2c35fc46b848d99da4c67f43213eea6d8464aa05ac683ffacf2a576d7. The asset is a 27,997-triangle, 55-bone human with source idle, look_around, walk and wave clips. The studio authors a provisional seated pose on the actual rig; it does not represent a custom Mongolian costume or a professionally verified equestrian animation. No paid AI generation used.

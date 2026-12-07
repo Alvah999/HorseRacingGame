@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {makePatrol,samplePatrol,patrolSpeed,NPC_COUNT,patrolClearance} from '../src/characters/patrol.mjs';import {dry} from '../src/world/terrain.mjs';
+test('seven independent lanes',()=>{const paths=Array.from({length:NPC_COUNT},(_,i)=>makePatrol(i));assert.equal(paths.length,7);assert.equal(new Set(paths.map(p=>p.length)).size,7)});
+test('loops wrap continuously',()=>{const p=makePatrol(3),a=samplePatrol(p,0),b=samplePatrol(p,p.length);assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<1e-8);assert.ok(Math.hypot(a.dx-b.dx,a.dz-b.dz)<1e-8)});
+test('all sampled NPC lanes are dry and away from stationary horse',()=>{for(let i=0;i<NPC_COUNT;i++){const p=makePatrol(i);for(let j=0;j<256;j++){const a=samplePatrol(p,p.length*j/256);assert.ok(dry(a.x,a.z));assert.ok(Math.hypot(a.x,a.z)>2);assert.ok(patrolClearance(a.x,a.z)<1)}}});
+test('NPC speed stays finite and bounded',()=>{for(let i=0;i<NPC_COUNT;i++)for(let t=0;t<100;t+=.2){const s=patrolSpeed(i,t);assert.ok(s>=1.6&&s<=7.8)}});
+test('arc length interpolation is close to real displacement',()=>{const p=makePatrol(6);for(let d=0;d<p.length;d+=1){const a=samplePatrol(p,d),b=samplePatrol(p,d+.2);assert.ok(Math.abs(Math.hypot(a.x-b.x,a.z-b.z)-.2)<.01)}});
