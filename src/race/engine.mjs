@@ -1,0 +1,88 @@
+import {COURSE_LENGTH,GATES,LANE_OFFSETS,sampleCourse} from './course.mjs';
+import {height} from '../world/terrain.mjs';
+export const RACE_LIMIT=180, COUNTDOWN=3;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const toward=(a,b,amount)=>a<b?Math.min(a+amount,b):Math.max(a-amount,b);
+const profiles=[
+ {mn:'Та',en:'You',pace:10.2,burst:100,reserve:0,color:'#ffffff'},
+ {mn:'Хүлэг',en:'Khuleg',pace:9.5,burst:70,reserve:24,color:'#78634c'},
+ {mn:'Салхи',en:'Salkhi',pace:8.8,burst:115,reserve:36,color:'#b2a090'},
+ {mn:'Аянга',en:'Ayanga',pace:10.1,burst:55,reserve:14,color:'#bc8552'},
+ {mn:'Шонхор',en:'Shonkhor',pace:9.2,burst:100,reserve:30,color:'#9c9f9f'},
+ {mn:'Тэнгэр',en:'Tenger',pace:8.4,burst:125,reserve:42,color:'#9b7048'},
+ {mn:'Эрдэнэ',en:'Erdene',pace:9.8,burst:80,reserve:20,color:'#d1b184'},
+ {mn:'Хурд',en:'Khurd',pace:9.0,burst:145,reserve:33,color:'#604a37'}
+];
+export const RACERS=profiles;
+const startLanes=[3,0,1,2,4,5,6,7];
+export function createRace(){
+ return {phase:'ready',countdown:COUNTDOWN,elapsed:0,runners:profiles.map((_,id)=>({id,distance:0,lateral:LANE_OFFSETS[startLanes[id]],lane:startLanes[id],speed:0,stamina:100,exhausted:false,sprinting:false,checkpoint:0,finishTime:null,dnf:false}))};
+}
+export function startRace(race){if(race.phase!=='ready')return race;return {...race,phase:'countdown'}}
+export function rankRunners(runners){
+ return [...runners].sort((a,b)=>{if(a.finishTime!==null&&b.finishTime!==null)return a.finishTime-b.finishTime||a.id-b.id;if(a.finishTime!==null)return -1;if(b.finishTime!==null)return 1;return b.distance-a.distance||a.id-b.id});
+}
+export function runnerPose(r){
+ const p=sampleCourse(r.distance,r.lateral),y=height(p.x,p.z);
+ return {...p,y,pitch:-Math.atan2(height(p.x+p.dx*.7,p.z+p.dz*.7)-height(p.x-p.dx*.7,p.z-p.dz*.7),1.4),speed:r.speed,distance:r.distance};
+}
+// All racers use this exact stamina and acceleration function.
+export function stepRunner(r,input,dt,elapsed,limit=Infinity){
+ if(r.finishTime!==null||r.dnf)return r;
+ const t=clamp(dt,0,.1);
+ let stamina=r.stamina, exhausted=r.exhausted;
+ if(exhausted&&stamina>=16)exhausted=false;
+ if(stamina<=.01)exhausted=true;
+ const sprint=!!input.sprint&&!!input.forward&&!input.back&&!exhausted&&stamina>0;
+ const cap=exhausted?5.2:sprint?14.2:10.2;
+ const requested=input.forward&&!input.back?Math.min(cap,input.pace??cap):0;
+ const target=Math.min(requested,limit),accel=input.back?6:target>r.speed?3.1:2.6;
+ const speed=toward(r.speed,target,accel*t);
+ if(sprint&&speed>6.2)stamina-=6.0*t;
+ else if(speed>8.1)stamina-=.9*t;
+ else if(speed<6.5)stamina+=(speed<1?4.0:2.4)*t;
+ else stamina-=.18*t;
+ stamina=clamp(stamina,0,100);if(stamina<=.01)exhausted=true;
+ const lateral=toward(r.lateral,LANE_OFFSETS[input.lane??r.lane],3.1*t);
+ const nextDistance=Math.min(COURSE_LENGTH,r.distance+(r.speed+speed)*.5*t);
+ let checkpoint=r.checkpoint;while(checkpoint<GATES.length&&nextDistance>=GATES[checkpoint]-1e-8)checkpoint++;
+ const finished=checkpoint===GATES.length&&nextDistance>=COURSE_LENGTH;
+ const fraction=finished?clamp((COURSE_LENGTH-r.distance)/Math.max((r.speed+speed)*.5*t,1e-9),0,1):1;
+ return {...r,lane:input.lane??r.lane,lateral,speed:finished?0:speed,stamina,exhausted,sprinting:sprint&&!finished,checkpoint,distance:nextDistance,finishTime:finished?elapsed-t+t*fraction:null};
+}
+function occupied(r,lane,runners,margin=3.6){
+ const lateral=LANE_OFFSETS[lane];return runners.some(o=>o.id!==r.id&&o.finishTime===null&&!o.dnf&&Math.abs(o.distance-r.distance)<margin&&Math.min(Math.abs(o.lateral-lateral),Math.abs(LANE_OFFSETS[o.lane]-lateral))<1.25);
+}
+function blockingSpeed(r,runners,lane){
+ let cap=Infinity;for(const o of runners){if(o.id===r.id||o.finishTime!==null||o.dnf)continue;const gap=o.distance-r.distance;
+  if(gap>0&&gap<6&&Math.min(Math.abs(o.lateral-r.lateral),Math.abs(o.lateral-LANE_OFFSETS[lane]))<1.2)cap=Math.min(cap,Math.max(0,o.speed+(gap-2.8)*1.2));
+ }return cap;
+}
+function aiInput(r,runners,elapsed){
+ const p=profiles[r.id],remaining=COURSE_LENGTH-r.distance;
+ let lane=r.lane;const cap=blockingSpeed(r,runners,lane);
+ if(cap<r.speed-.4&&Math.abs(r.lateral-LANE_OFFSETS[lane])<.14){
+  for(const candidate of [lane+1,lane-1])if(candidate>=0&&candidate<8&&!occupied(r,candidate,runners,5)){lane=candidate;break}
+ }
+ const conserve=r.stamina<p.reserve&&remaining>p.burst;
+ const sprint=remaining<p.burst&&r.stamina>8&&!r.exhausted;
+ return {forward:true,back:false,lane,sprint,pace:sprint?14.2:conserve?6.2:p.pace+.25*Math.sin(elapsed*.65+r.id)};
+}
+export function stepRace(race,keys,dt){
+ const t=clamp(dt,0,.1);if(race.phase==='ready'||race.phase==='finished')return race;
+ if(race.phase==='countdown'){const countdown=Math.max(0,race.countdown-t);return {...race,countdown,phase:countdown<1e-8?'running':'countdown'}}
+ const elapsed=Math.min(RACE_LIMIT,race.elapsed+t),runners=race.runners;
+ const updated=runners.map(r=>{
+  if(r.finishTime!==null||r.dnf)return r;
+  let input;
+  if(r.id===0){let lane=r.lane;if(Math.abs(r.lateral-LANE_OFFSETS[lane])<.13){const dir=(keys.left?1:0)-(keys.right?1:0),next=clamp(lane+dir,0,7);if(next!==lane&&!occupied(r,next,runners))lane=next}input={forward:!!keys.forward,back:!!keys.back,sprint:!!keys.sprint,lane}}
+  else input=aiInput(r,runners,elapsed);
+  return stepRunner(r,input,t,elapsed,blockingSpeed(r,runners,input.lane));
+ });
+ const done=updated.every(r=>r.finishTime!==null),timeout=elapsed>=RACE_LIMIT;
+ return {...race,elapsed,phase:done||timeout?'finished':'running',runners:timeout?updated.map(r=>r.finishTime===null?{...r,dnf:true,speed:0,sprinting:false}:r):updated};
+}
+export function snapshot(race){
+ const ranked=rankRunners(race.runners),p=race.runners[0];
+ return {phase:race.phase,countdown:Math.ceil(race.countdown),elapsed:race.elapsed,total:COURSE_LENGTH,progress:p.distance,stamina:p.stamina,speed:p.speed,exhausted:p.exhausted,sprinting:p.sprinting,checkpoint:p.checkpoint,playerFinish:p.finishTime,place:ranked.findIndex(r=>r.id===0)+1,standings:ranked.map(r=>({...r,name:profiles[r.id].mn,en:profiles[r.id].en}))};
+}

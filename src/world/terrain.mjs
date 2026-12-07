@@ -1,5 +1,6 @@
 // Fictional Khuvsgul-inspired terrain; positions in meters.
 import {patrolClearance} from '../characters/patrol.mjs';
+import {courseClearance} from '../race/course.mjs';
 export const LAKE={x:-61,z:-74,rx:51,rz:67,level:-1.05};
 export const smooth=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t)};
 export const random=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296};
@@ -17,4 +18,4 @@ export function height(x,z){
  return lerp(y,y*.78,1-smooth(1.4,4.5,trailDistance(x,z)));
 }
 export const dry=(x,z)=>height(x,z)>LAKE.level+.20;
-export function forestDensity(x,z){return smooth(1.02,1.21,patrolClearance(x,z))*smooth(14,36,Math.hypot(x,z))*smooth(3,8,trailDistance(x,z))*smooth(1.04,1.22,lakeRadius(x,z))*(.50+.50*Math.sin(x*.06+Math.sin(z*.035))**2)}
+export function forestDensity(x,z){return smooth(10,14,courseClearance(x,z))*smooth(1.02,1.21,patrolClearance(x,z))*smooth(14,36,Math.hypot(x,z))*smooth(3,8,trailDistance(x,z))*smooth(1.04,1.22,lakeRadius(x,z))*(.50+.50*Math.sin(x*.06+Math.sin(z*.035))**2)}

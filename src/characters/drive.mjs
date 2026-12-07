@@ -1,5 +1,5 @@
 import {height,dry} from '../world/terrain.mjs';
-export const DRIVE_KEYS=[{name:'forward',keys:['KeyW','w','W']},{name:'back',keys:['KeyS','s','S']},{name:'left',keys:['KeyA','a','A']},{name:'right',keys:['KeyD','d','D']}];
+export const DRIVE_KEYS=[{name:'forward',keys:['KeyW','w','W']},{name:'back',keys:['KeyS','s','S']},{name:'left',keys:['KeyA','a','A']},{name:'right',keys:['KeyD','d','D']},{name:'sprint',keys:['ShiftLeft','ShiftRight','Shift']}];
 export const initialDrive=()=>({x:0,z:0,y:0,yaw:0,pitch:0,speed:0,distance:0});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const toward=(a,b,d)=>a<b?Math.min(a+d,b):Math.max(a-d,b);
