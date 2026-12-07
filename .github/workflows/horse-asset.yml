@@ -1,68 +1,27 @@
-name: Horse Studio - Blender asset pipeline
+name: Horse Studio - cloud GLB validation
 on:
   push:
     branches: ['horse-studio/blender-pipeline']
-    paths:
-      - 'tools/**'
-      - 'assets/horse/**'
-      - '.github/workflows/horse-asset.yml'
+    paths: ['tools/**', 'assets/horse/**', '.github/workflows/horse-asset.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  inspect-and-render:
+  validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      BLENDER_VERSION: '4.5.17'
-      LIBGL_ALWAYS_SOFTWARE: '1'
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare attribution and environment
+      - name: Fetch and attribute existing animated GLB
         run: |
-          mkdir -p output source
-          cp assets/horse/CREDITS.md output/CREDITS.md
-          sudo apt-get update
-          sudo apt-get install -y xvfb xauth libgl1 libegl1 libglu1-mesa libxi6 libxrender1 libxfixes3 libxkbcommon0 libsm6
-      - name: Install pinned Blender release
-        shell: bash
+          mkdir -p output
+          cp assets/horse/CREDITS.md output/
+          curl --fail --location --retry 2 --max-time 120 --max-filesize 25000000 -o output/bay-horse.glb 'https://vinish-models.pages.dev/horses/bay-horse.glb' || curl --fail --location --retry 2 --max-time 120 --max-filesize 25000000 -o output/bay-horse.glb 'https://v3b.fal.media/files/b/0ab56927/quR8y_LBbMXiZygyzuS-f_bay-horse.glb'
+      - name: Inspect GLB skeleton and animation clips
         run: |
-          set -euo pipefail
-          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
-          base="https://download.blender.org/release/Blender4.5"
-          cd "$RUNNER_TEMP"
-          curl --fail --location --retry 3 --max-time 600 -o "$archive" "$base/$archive"
-          curl --fail --location --retry 3 -o blender.sha256 "$base/blender-${BLENDER_VERSION}.sha256"
-          awk -v f="$archive" '$2==f || $2=="*"f {print $1 "  " f}' blender.sha256 > selected.sha256
-          test -s selected.sha256
-          sha256sum --check selected.sha256
-          tar -xf "$archive"
-          echo "$RUNNER_TEMP/blender-${BLENDER_VERSION}-linux-x64" >> "$GITHUB_PATH"
-      - name: Verify Blender and download attributed GLB
-        run: |
-          blender --version | tee output/blender-version.txt
-          curl --fail --location --retry 3 --max-time 120 --max-filesize 25000000 -o source/bay-horse.glb https://vinish-models.pages.dev/horses/bay-horse.glb
-          python3 tools/inspect_glb.py source/bay-horse.glb --output output/source-structural.json
-      - name: Import, export, render four views and animation samples
-        run: |
-          xvfb-run -a blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/horse_pipeline.py -- --source source/bay-horse.glb --out output --frames 8 --license-note 'Bay Horse by vinish.dev, CC BY 4.0; imported, re-exported and rendered'
-      - name: Inspect exported GLB
-        run: |
-          python3 tools/inspect_glb.py output/horse-imported.glb --output output/export-structural.json
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          p=Path('output')
-          a=json.loads((p/'source-structural.json').read_text())
-          b=json.loads((p/'export-structural.json').read_text())
-          source={c['name'] for c in a['clips']}
-          exported={c['name'] for c in b['clips']}
-          report={'source_clip_names':sorted(str(x) for x in source),'exported_clip_names':sorted(str(x) for x in exported),'missing_exact_names':sorted(str(x) for x in source-exported),'visual_acceptance':False}
-          (p/'export-comparison.json').write_text(json.dumps(report,indent=2))
-          if len(b['clips'])<len(a['clips']) or source-exported:
-              raise SystemExit('Animation export differs; review artifact.')
-          PY
-      - name: Upload development outputs and diagnostics
+          python3 tools/inspect_glb.py output/bay-horse.glb --output output/source-structural.json
+          cat output/source-structural.json
+      - name: Upload candidate for browser testing
         if: always()
         uses: actions/upload-artifact@v4
         with:

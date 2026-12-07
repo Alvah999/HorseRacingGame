@@ -1,0 +1,5 @@
+# Blender-free asset route
+
+The source Bay Horse GLB by vinish.dev (CC BY 4.0, see assets/horse/CREDITS.md) was imported into fal cloud storage. The cloud copy is a fallback, not a permanent production hosting guarantee. CI downloads the public original first and the cloud copy second, then checks structural metadata using tools/inspect_glb.py. The resulting candidate is uploaded as a CI artifact; no paid generation is configured. This replaces the failing automatic Blender download. The optional Blender script and local instructions remain available, but Blender is not required for this workflow. Review the actual GLB before release. Structural success is not visual approval, nor proof of Mongolian anatomy, complete gaits, game-ready skin weights or smooth motion. No new clips were generated. The previous HORSE_STUDIO.md CI instructions are superseded by this document; its local instructions remain optional.
+
+Next: integrate the validated GLB into React Three Fiber, map real clip names and bone names, measure stride and foot contact, calibrate transitions, render and visually inspect. Keep attribution with any distributed asset.
