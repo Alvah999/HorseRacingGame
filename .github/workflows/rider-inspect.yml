@@ -1,0 +1,27 @@
+name: Rider asset inspection
+on:
+  push:
+    branches: [rider-studio]
+    paths: ['tools/rider_inspect.py', '.github/workflows/rider-inspect.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p output
+          curl --fail --location --retry 2 --max-time 90 -o output/rider.glb 'https://tevy.dev/models/casual-walker/v1/lod0.glb' || curl --fail --location --max-time 90 -o output/rider.glb 'https://v3b.fal.media/files/b/0ab56a3f/o3rCHueLg_SGnAG5UeLTh_lod0.glb'
+          python3 tools/inspect_glb.py output/rider.glb --output output/rider-structural.json
+          cat output/rider-structural.json
+          python3 tools/rider_inspect.py output/rider.glb
+          curl --fail --location --max-time 90 -o output/horse.glb 'https://vinish-models.pages.dev/horses/bay-horse.glb' || curl --fail --location --max-time 90 -o output/horse.glb 'https://v3b.fal.media/files/b/0ab56927/quR8y_LBbMXiZygyzuS-f_bay-horse.glb'
+          python3 tools/rider_inspect.py output/horse.glb
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rider-asset-inspection
+          path: output
+          retention-days: 7
