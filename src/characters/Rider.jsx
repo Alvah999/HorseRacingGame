@@ -4,6 +4,7 @@ import {useRiderGLTF} from './riderLoader.jsx';
 import * as THREE from 'three';
 import {createPortal} from '@react-three/fiber';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import {Costume} from '../visual/Costume.jsx';
 import {bindLODs,setLOD} from '../race/lod.js';
 const SADDLE=new THREE.Vector3(0,.28,-.045);
 const RIDER_SCALE=.86;
@@ -53,5 +54,5 @@ export function MountedRider({anchor,motion,shadow=false,onReady,qualityRef,lodE
   lean.setFromAxisAngle(axis,base+pulse);data.bones.spine.quaternion.copy(data.spineRest).multiply(lean);
   lean.setFromAxisAngle(axis,-base*.32);data.bones.chest.quaternion.copy(data.chestRest).multiply(lean);
  },-1);
- return <group ref={mount} dispose={null}><group scale={RIDER_SCALE}><group position={[-data.hip.x,-data.hip.y,-data.hip.z]}><primitive object={data.model}/>{createPortal(<group position={[0,.025,0]}><mesh scale={[.16,.045,.115]}><sphereGeometry args={[1,16,8]}/><meshStandardMaterial color="#a67a38" roughness={.95}/></mesh></group>,data.bones.hips)}{data.bones.head&&createPortal(<group position={[0,.16,0]}><mesh><cylinderGeometry args={[.085,.13,.045,16]}/><meshStandardMaterial color="#352c27"/></mesh><mesh position={[0,.055,0]}><coneGeometry args={[.09,.12,16]}/><meshStandardMaterial color="#743c31"/></mesh></group>,data.bones.head)}</group></group></group>
+ return <group ref={mount} dispose={null}><group scale={RIDER_SCALE}><group position={[-data.hip.x,-data.hip.y,-data.hip.z]}><primitive object={data.model}/><Costume bones={data.bones}/>{createPortal(<group position={[0,.025,0]}><mesh scale={[.16,.045,.115]}><sphereGeometry args={[1,16,8]}/><meshStandardMaterial color="#a67a38" roughness={.95}/></mesh></group>,data.bones.hips)}{data.bones.head&&createPortal(<group position={[0,.16,0]}><mesh><cylinderGeometry args={[.085,.13,.045,16]}/><meshStandardMaterial color="#352c27"/></mesh><mesh position={[0,.055,0]}><coneGeometry args={[.09,.12,16]}/><meshStandardMaterial color="#743c31"/></mesh></group>,data.bones.head)}</group></group></group>
 }

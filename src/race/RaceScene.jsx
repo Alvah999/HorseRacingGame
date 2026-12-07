@@ -3,6 +3,7 @@ import {useFrame,useThree} from '@react-three/fiber';
 import {useGLTF} from '@react-three/drei';
 import * as THREE from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import {FinishCrowd,finishPresentation} from '../visual/Showcase.jsx';
 import {Tack} from '../visual/Tack.jsx';
 import {Dust} from '../visual/Dust.jsx';
 import {makeMotionRefiner} from '../visual/locomotion.js';
@@ -44,7 +45,7 @@ function RaceCourse(){
  <instancedMesh ref={posts} args={[null,null,markers.length*2]}><cylinderGeometry args={[.055,.08,.75,6]}/><meshStandardMaterial color="#c6b18b"/></instancedMesh></>
 }
 function RaceHorse({id,race,gltf,riderVisible,qualityRef}){
- const hands=useRef([]),speedRef=useRef(0);const group=useRef(),model=useMemo(()=>clone(gltf.scene),[gltf]),state=useRef({clip:'Idle',phase:0});
+ const hands=useRef([]),speedRef=useRef(0),finishAge=useRef(0);const group=useRef(),model=useMemo(()=>clone(gltf.scene),[gltf]),state=useRef({clip:'Idle',phase:0});
  const mats=useMemo(()=>{const made=[];model.traverse(o=>{if(!o.isMesh)return;o.castShadow=id===0;o.receiveShadow=false;if(id===0)return;const paint=m=>{if(m.name!=='Coat')return m;const copy=m.clone();copy.color.multiply(new THREE.Color(RACERS[id].color));made.push(copy);return copy};o.material=Array.isArray(o.material)?o.material.map(paint):paint(o.material)});return made},[model,id]);
  const refiner=useMemo(()=>makeMotionRefiner(model),[model]);const mixer=useMemo(()=>new THREE.AnimationMixer(model),[model]);const clips=useMemo(()=>Object.fromEntries(gltf.animations.map(c=>[c.name,mixer.clipAction(c)])),[mixer,gltf]);
  const lods=useMemo(()=>bindLODs(model),[model]),lodLevel=useRef(-1),active=useRef(null),anchor=useMemo(()=>model.getObjectByName('Spine'),[model]);
@@ -52,9 +53,9 @@ function RaceHorse({id,race,gltf,riderVisible,qualityRef}){
  useFrame(({camera},delta)=>{if(!group.current)return;const r=race.current.runners[id],p=runnerPose(r),dt=Math.min(delta,.1);
   group.current.visible=id===0||!r.cleared;const dist=Math.hypot(camera.position.x-p.x,camera.position.z-p.z);const level=id===0?Math.min(1,qualityRef.current):Math.max(qualityRef.current,dist>45?2:dist>18?1:0);if(lodLevel.current!==level){setLOD(lods,level);lodLevel.current=level}if(!group.current.visible)return;
   group.current.position.set(p.x,p.y+.11,p.z);group.current.rotation.set(p.pitch,p.yaw,0,'YXZ');
-  const name=gait(p.speed,state.current.clip),next=clips[name]||clips.Idle;
+  finishAge.current=r.finishTime!==null?finishAge.current+dt:0;const presentation=r.finishTime!==null&&id===0?finishPresentation(finishAge.current):{animationRate:1};const name=gait(p.speed,state.current.clip),next=clips[name]||clips.Idle;
   if(next&&next!==active.current){const prev=active.current;for(const a of Object.values(clips))if(a!==prev&&a!==next)a.stop();next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();if(prev){next.time=phaseTime(prev.time,prev.getClip().duration,next.getClip().duration);prev.crossFadeTo(next,.3,false)}active.current=next}
-  if(active.current){active.current.setEffectiveTimeScale(cadence(name,p.speed));mixer.update(dt);state.current={clip:name,phase:(active.current.time/active.current.getClip().duration)%1}}
+  if(active.current){active.current.setEffectiveTimeScale(cadence(name,p.speed));mixer.update(dt*presentation.animationRate);state.current={clip:name,phase:(active.current.time/active.current.getClip().duration)%1}}
   group.current.updateMatrixWorld(true);speedRef.current=p.speed;if(id===0||qualityRef.current<2)refiner.update(dt,p.speed,state.current.phase,0,r.stamina);
  },-2);
  return <><group ref={group} dispose={null}><primitive object={model}/>{anchor&&riderVisible&&<MountedRider anchor={anchor} motion={state} shadow={id===0} qualityRef={qualityRef} lodEnabled hands={hands}/>}<Tack model={model} hands={hands}/></group>{id===0&&<Dust model={model} speedRef={speedRef} qualityRef={qualityRef}/>}</>
@@ -73,5 +74,5 @@ export function RaceScene({runtime,quality}){
  const {race,setReady,setKeyboard,setMetrics}=runtime;
  useEffect(()=>{let alive=true;Promise.all([prepareLODs(gltf.scene),prepareLODs(rider.scene)]).then(()=>{if(alive)setPrepared(true)}).catch(err=>{console.warn('LOD preparation failed; original models retained',err);if(alive)setPrepared(true)});return()=>{alive=false;setReady(false)}},[gltf,rider,setReady]);
  useEffect(()=>{if(prepared)setReady(true)},[prepared,setReady]);
- return <><KeyboardBridge setKeyboard={setKeyboard}/><RacePerformance quality={quality} qualityRef={qualityRef} onMetrics={setMetrics}/><RaceCourse/>{prepared&&RACERS.map((r,id)=><RaceHorse key={id} id={id} race={race} gltf={gltf} riderVisible qualityRef={qualityRef}/>)}<RaceCamera race={race}/></>
+ return <><KeyboardBridge setKeyboard={setKeyboard}/><RacePerformance quality={quality} qualityRef={qualityRef} onMetrics={setMetrics}/><RaceCourse/><FinishCrowd/>{prepared&&RACERS.map((r,id)=><RaceHorse key={id} id={id} race={race} gltf={gltf} riderVisible qualityRef={qualityRef}/>)}<RaceCamera race={race}/></>
 }

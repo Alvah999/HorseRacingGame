@@ -1,0 +1,3 @@
+import * as T from 'three';
+// Bounded CCD across the existing lower-leg chain; never changes bone lengths.
+export function solveContact(foot,joints,target,weight){const p=new T.Vector3(),a=new T.Vector3(),v=new T.Vector3(),w=new T.Vector3(),q=new T.Quaternion(),axis=new T.Vector3();for(let iteration=0;iteration<2;iteration++)for(const joint of joints){foot.getWorldPosition(p);joint.getWorldPosition(a);v.copy(p).sub(a);w.copy(target).sub(a);if(v.lengthSq()<1e-6||w.lengthSq()<1e-6)continue;axis.crossVectors(v,w);if(axis.lengthSq()<1e-10)continue;axis.normalize().applyQuaternion(joint.getWorldQuaternion(q).invert());const angle=Math.min(.045,v.angleTo(w))*weight;joint.quaternion.multiply(q.setFromAxisAngle(axis,angle)).normalize();joint.updateWorldMatrix(true,true)}}

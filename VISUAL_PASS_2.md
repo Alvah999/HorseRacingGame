@@ -1,0 +1,2 @@
+# Priority 2 follow-up
+Prototype deel-inspired garment shell, finish crowd silhouettes, bounded multi-joint contact solver, finish cinematic animation-rate transition. Existing licensed models remain. Clothing, crowds and contact correction require visual review; no claim of authentic tailored skinned garment or independent new gait clips. Finish presentation changes animation/camera only, not official race timing.
