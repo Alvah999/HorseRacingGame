@@ -62,9 +62,9 @@ function RaceHorse({id,race,gltf,riderVisible,qualityRef}){
 }
 function RaceCamera({race}){
  const {camera}=useThree(),look=useRef(null),desired=useMemo(()=>new THREE.Vector3(),[]),target=useMemo(()=>new THREE.Vector3(),[]);
- useFrame((_,delta)=>{const r=race.current.runners[0],p=runnerPose(r);const back=7.8+p.speed*.13;const finish=r.finishTime!==null;const bob=Math.sin(r.rhythmPhase*6.283)*Math.min(.045,p.speed*.003);
-  desired.set(p.x-p.dx*back,p.y+3.7+p.speed*.03+bob,p.z-p.dz*back);desired.y=Math.max(desired.y,height(desired.x,desired.z)+1.5);
-  if(finish){desired.x+=p.dz*3;desired.z-=p.dx*3;}target.set(p.x+p.dx*2.6,p.y+1.55,p.z+p.dz*2.6);if(camera.isPerspectiveCamera){camera.fov=THREE.MathUtils.lerp(camera.fov,finish?43:cameraFov(p.speed),1-Math.exp(-3*Math.min(delta,.15)));camera.updateProjectionMatrix()}
+ useFrame((_,delta)=>{const r=race.current.runners[0],p=runnerPose(r);const back=race.current.phase==='ready'||race.current.phase==='countdown'?18:9.5+p.speed*.15;const finish=r.finishTime!==null;const bob=Math.sin(r.rhythmPhase*6.283)*Math.min(.045,p.speed*.003);
+  desired.set(p.x-p.dx*back,p.y+(race.current.phase==='ready'||race.current.phase==='countdown'?7.5:4.2)+p.speed*.03+bob,p.z-p.dz*back);desired.y=Math.max(desired.y,height(desired.x,desired.z)+1.5);
+  if(race.current.phase==='ready'||race.current.phase==='countdown'){desired.x+=p.dz*1.4;desired.z-=p.dx*1.4;}if(finish){desired.x+=p.dz*3;desired.z-=p.dx*3;}target.set(p.x+p.dx*2.6,p.y+1.55,p.z+p.dz*2.6);if(camera.isPerspectiveCamera){camera.fov=THREE.MathUtils.lerp(camera.fov,finish?43:cameraFov(p.speed),1-Math.exp(-3*Math.min(delta,.15)));camera.updateProjectionMatrix()}
   if(!look.current){look.current=target.clone();camera.position.copy(desired)}
   camera.position.lerp(desired,1-Math.exp(-5*Math.min(delta,.15)));look.current.lerp(target,1-Math.exp(-6*Math.min(delta,.15)));camera.lookAt(look.current)
  },-.5);return null;
@@ -74,5 +74,5 @@ export function RaceScene({runtime,quality}){
  const {race,setReady,setKeyboard,setMetrics}=runtime;
  useEffect(()=>{let alive=true;Promise.all([prepareLODs(gltf.scene),prepareLODs(rider.scene)]).then(()=>{if(alive)setPrepared(true)}).catch(err=>{console.warn('LOD preparation failed; original models retained',err);if(alive)setPrepared(true)});return()=>{alive=false;setReady(false)}},[gltf,rider,setReady]);
  useEffect(()=>{if(prepared)setReady(true)},[prepared,setReady]);
- return <><KeyboardBridge setKeyboard={setKeyboard}/><RacePerformance quality={quality} qualityRef={qualityRef} onMetrics={setMetrics}/><RaceCourse/><FinishCrowd/>{prepared&&RACERS.map((r,id)=><RaceHorse key={id} id={id} race={race} gltf={gltf} riderVisible qualityRef={qualityRef}/>)}<RaceCamera race={race}/></>
+ return <><KeyboardBridge setKeyboard={setKeyboard}/><RacePerformance quality={quality} qualityRef={qualityRef} onMetrics={setMetrics}/><RaceCourse/><FinishCrowd race={race}/>{prepared&&RACERS.map((r,id)=><RaceHorse key={id} id={id} race={race} gltf={gltf} riderVisible qualityRef={qualityRef}/>)}<RaceCamera race={race}/></>
 }
